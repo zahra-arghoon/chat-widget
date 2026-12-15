@@ -1,0 +1,2701 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Goftino API — Apidog OpenAPI Import",
+    "version": "1.0.0",
+    "description": "Apidog-ready OpenAPI import. During import, enable Global Auth to map bearerAuth to the root folder. Public operations explicitly disable authentication."
+  },
+  "servers": [
+    {
+      "url": "{baseUrl}",
+      "variables": {
+        "baseUrl": {
+          "default": "http://localhost:3000"
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth"
+    },
+    {
+      "name": "Users"
+    },
+    {
+      "name": "Sites"
+    },
+    {
+      "name": "Site members"
+    },
+    {
+      "name": "Visitors"
+    },
+    {
+      "name": "Visitor sessions"
+    },
+    {
+      "name": "Conversations"
+    },
+    {
+      "name": "Messages"
+    },
+    {
+      "name": "Files"
+    },
+    {
+      "name": "Operator status"
+    }
+  ],
+  "paths": {
+    "/auth/complete-invite": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Complete an invitation",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/CompleteInvite"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/invites/validate": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Validate an invitation token and determine sign-in path",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Valid invitation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "email",
+                    "siteName",
+                    "role",
+                    "requiresLogin"
+                  ],
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "format": "email"
+                    },
+                    "siteName": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "operator"
+                      ]
+                    },
+                    "requiresLogin": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invitation expired"
+          },
+          "404": {
+            "description": "Invitation invalid, revoked, or already accepted"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/accept-invite": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Accept an invitation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/AcceptInvite"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Log in",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/Login"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Rotate refresh token and issue new access token",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/RefreshToken"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Revoke the refresh session",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/Logout"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/change-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Change the current user's password",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/ChangePassword"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Request a password reset link",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/ForgotPassword"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Reset password using a one-time token",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/ResetPassword"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "400": {
+            "description": "Reset token is invalid or expired"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Get current user and site memberships",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/users/register": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Register a site owner",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/RegisterSiteOwner"
+        },
+        "responses": {
+          "201": {
+            "description": "Visitor identified and session started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentifyVisitorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/users/me": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get current user",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Update current user",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/UpdateUser"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Delete current account",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/sites": {
+      "get": {
+        "tags": [
+          "Sites"
+        ],
+        "summary": "List sites available to current user",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sites"
+        ],
+        "summary": "Create site",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/CreateSite"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/sites/names": {
+      "get": {
+        "tags": [
+          "Sites"
+        ],
+        "summary": "List sites names available to current user",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/sites/public/{siteKey}": {
+      "get": {
+        "tags": [
+          "Sites"
+        ],
+        "summary": "Get public site configuration",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        },
+        "security": []
+      }
+    },
+    "/sites/{id}": {
+      "get": {
+        "tags": [
+          "Sites"
+        ],
+        "summary": "Get site",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Sites"
+        ],
+        "summary": "Update site",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/UpdateSite"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Sites"
+        ],
+        "summary": "Delete site and related data",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/sites/{id}/regenerate-api-key": {
+      "post": {
+        "tags": [
+          "Sites"
+        ],
+        "summary": "Regenerate site API key",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/sites/{id}/transfer-ownership": {
+      "post": {
+        "tags": [
+          "Sites"
+        ],
+        "summary": "Transfer site ownership",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/TransferOwnership"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/sites/{siteId}/members": {
+      "get": {
+        "tags": [
+          "Site members"
+        ],
+        "summary": "List site members",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Site members"
+        ],
+        "summary": "Invite/add site member",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/CreateSiteMember"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/sites/{siteId}/invites/{inviteId}/resend": {
+      "post": {
+        "tags": [
+          "Site members"
+        ],
+        "summary": "Resend site invitation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "$ref": "#/components/parameters/InviteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/sites/{siteId}/invites/{inviteId}": {
+      "delete": {
+        "tags": [
+          "Site members"
+        ],
+        "summary": "Revoke site invitation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "$ref": "#/components/parameters/InviteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/sites/{siteId}/members/{memberId}": {
+      "patch": {
+        "tags": [
+          "Site members"
+        ],
+        "summary": "Change member role",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "$ref": "#/components/parameters/MemberId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/UpdateSiteMember"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Site members"
+        ],
+        "summary": "Remove a site member",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "$ref": "#/components/parameters/MemberId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/RemoveMember"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/visitors": {
+      "get": {
+        "tags": [
+          "Visitors"
+        ],
+        "summary": "List visitors for site",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteIdQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/visitors/{id}": {
+      "get": {
+        "tags": [
+          "Visitors"
+        ],
+        "summary": "Get visitor",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Visitors"
+        ],
+        "summary": "Update visitor",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/UpdateVisitor"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Visitors"
+        ],
+        "summary": "Delete visitor",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/conversations/visitor/message": {
+      "post": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Start or continue a visitor conversation",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/CreateVisitorMessage"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "description": "Visitor session token is missing, invalid, or ended"
+          }
+        },
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/VisitorSessionToken"
+          }
+        ]
+      }
+    },
+    "/conversations/visitor/messages/read": {
+      "post": {
+        "tags": ["Messages"],
+        "summary": "Mark operator messages read for the current visitor",
+        "security": [],
+        "parameters": [{ "$ref": "#/components/parameters/VisitorSessionToken" }],
+        "requestBody": { "$ref": "#/components/requestBodies/MarkVisitorMessagesRead" },
+        "responses": { "200": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/conversations/visitor/messages/{id}": {
+      "patch": {
+        "tags": ["Messages"],
+        "summary": "Edit a visitor message",
+        "security": [],
+        "parameters": [{ "$ref": "#/components/parameters/VisitorSessionToken" }, { "$ref": "#/components/parameters/Id" }],
+        "requestBody": { "$ref": "#/components/requestBodies/UpdateMessage" },
+        "responses": { "200": { "$ref": "#/components/responses/Success" } }
+      },
+      "delete": {
+        "tags": ["Messages"],
+        "summary": "Delete a visitor message",
+        "security": [],
+        "parameters": [{ "$ref": "#/components/parameters/VisitorSessionToken" }, { "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/conversations": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Get inbox grouped by assignment and participation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteIdQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Grouped inbox",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/attention": {
+      "get": {
+        "tags": ["Conversations"],
+        "summary": "Get admin attention groups for overdue visitor conversations",
+        "description": "Site owners and admins only. Groups unanswered conversations that have exceeded the site's configured wait threshold by assignee or as unassigned.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteIdQuery" }],
+        "responses": {
+          "200": {
+            "description": "Attention groups",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AttentionResponse" }
+              }
+            }
+          },
+          "403": { "description": "Site owner or admin required" }
+        }
+      }
+    },
+    "/conversations/bulk-assign": {
+      "post": {
+        "tags": ["Conversations"],
+        "summary": "Bulk assign conversations (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["siteId", "operatorId", "conversationIds"],
+                "properties": {
+                  "siteId": { "type": "string", "format": "uuid" },
+                  "operatorId": { "type": "string", "format": "uuid" },
+                  "conversationIds": { "type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true, "items": { "type": "string", "format": "uuid" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/conversations/bulk-transfer": {
+      "post": {
+        "tags": ["Conversations"],
+        "summary": "Transfer all active conversations from one operator to another in a site",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["siteId", "fromOperatorId", "newOperatorId"],
+                "properties": {
+                  "siteId": { "type": "string", "format": "uuid" },
+                  "fromOperatorId": { "type": "string", "format": "uuid", "description": "The current assignee. Non-admins may only provide their own user ID." },
+                  "newOperatorId": { "type": "string", "format": "uuid" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/conversations/{id}": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Get conversation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Update conversation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/UpdateConversation"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Soft-delete one resolved or closed conversation (admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/conversations/site/{siteId}": {
+      "delete": {
+        "tags": ["Conversations"],
+        "summary": "Soft-delete all conversations for a site (owner only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{
+          "name": "siteId",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        }],
+        "responses": { "200": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/conversations/{id}/transfer": {
+      "post": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Transfer your assigned conversation to an active, non-away operator",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/TransferConversation"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/conversations/{id}/history": {
+      "get": {
+        "tags": ["Conversations"],
+        "summary": "Get the operator conversation timeline (messages and events)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/conversations/{conversationId}/messages": {
+      "get": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "List conversation messages",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConversationId"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeInternal"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Create message (an unassigned conversation is assigned to the replying operator; assigned conversations require the assignee or an active participant, including admins)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConversationId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/CreateMessage"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/messages/{id}": {
+      "patch": {
+        "tags": ["Messages"],
+        "summary": "Edit an operator message",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ConversationId" }, { "$ref": "#/components/parameters/Id" }],
+        "requestBody": { "$ref": "#/components/requestBodies/UpdateMessage" },
+        "responses": { "200": { "$ref": "#/components/responses/Success" } }
+      },
+      "delete": {
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Delete message",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConversationId"
+          },
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/messages/read": {
+      "post": {
+        "tags": ["Messages"],
+        "summary": "Mark visitor messages read for the assigned operator",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ConversationId" }],
+        "responses": { "200": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/files": {
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Create file record for operator",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/CreateFile"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/files/visitor": {
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Create file record for visitor",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/CreateFile"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "description": "Visitor session token is missing, invalid, or ended"
+          }
+        },
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/VisitorSessionToken"
+          }
+        ]
+      }
+    },
+    "/files/{id}": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Get file",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Delete file",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/operator-status/me": {
+      "get": {
+        "tags": [
+          "Operator status"
+        ],
+        "summary": "Get current operator status",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteIdQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Operator status"
+        ],
+        "summary": "Set current operator status",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/UpdateStatus"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/operator-status": {
+      "get": {
+        "tags": [
+          "Operator status"
+        ],
+        "summary": "List statuses for site",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteIdQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/operator-status/{memberId}": {
+      "get": {
+        "tags": [
+          "Operator status"
+        ],
+        "summary": "Get a site member's operator status",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MemberId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          }
+        }
+      }
+    },
+    "/visitor-auth/identify": {
+      "post": {
+        "tags": [
+          "Visitor sessions"
+        ],
+        "summary": "Identify a persistent visitor and start a new session, or explicitly resume a session",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/IdentifyVisitor"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Success"
+          },
+          "400": {
+            "description": "Invalid site key"
+          }
+        },
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OptionalVisitorSessionToken"
+          }
+        ]
+      }
+    },
+    "/visitor-sessions/current": {
+      "get": {
+        "tags": [
+          "Visitor sessions"
+        ],
+        "summary": "Get the current visitor session",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/VisitorSessionToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "description": "Visitor session token is missing, invalid, or ended"
+          }
+        },
+        "security": []
+      }
+    },
+    "/visitor-sessions/end": {
+      "post": {
+        "tags": [
+          "Visitor sessions"
+        ],
+        "summary": "End the current visitor session",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/VisitorSessionToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "description": "Visitor session token is missing, invalid, or ended"
+          }
+        },
+        "security": []
+      }
+    },
+    "/sites/{siteId}/config": {
+      "get": {
+        "tags": [
+          "Sites"
+        ],
+        "summary": "Get site widget configuration",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Sites"
+        ],
+        "summary": "Update site widget configuration",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/UpdateSiteConfig"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/visitors/{id}/sessions": {
+      "get": {
+        "tags": [
+          "Visitor sessions"
+        ],
+        "summary": "List a visitor's sessions for site operators",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Visitor not found"
+          }
+        }
+      }
+    },
+    "/conversations/{id}/join-requests": {
+      "post": {
+        "tags": ["Conversations"],
+        "summary": "Request to join or take over an assigned conversation",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "201": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/conversations/{id}/join-requests/{requestId}/approve": {
+      "post": {
+        "tags": ["Conversations"],
+        "summary": "Approve a join or takeover request",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "201": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/conversations/{id}/join-requests/{requestId}/reject": {
+      "post": {
+        "tags": ["Conversations"],
+        "summary": "Reject a join or takeover request",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "201": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/conversations/{id}/assign": {
+      "post": {
+        "tags": ["Conversations"],
+        "summary": "Directly assign or reassign a conversation (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "201": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/conversations/{id}/participants": {
+      "post": {
+        "tags": ["Conversations"],
+        "summary": "Directly add a participant (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "201": { "$ref": "#/components/responses/Success" } }
+      }
+    },
+    "/conversations/{id}/participants/{userId}": {
+      "delete": {
+        "tags": ["Conversations"],
+        "summary": "Remove a participant (admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Success" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "responses": {
+      "Success": {
+        "description": "Successful response"
+      },
+      "Unauthorized": {
+        "description": "JWT missing, expired, or invalid"
+      }
+    },
+    "parameters": {
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "SiteId": {
+        "name": "siteId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "SiteKey": {
+        "name": "siteKey",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "InviteId": {
+        "name": "inviteId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "MemberId": {
+        "name": "memberId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ConversationId": {
+        "name": "conversationId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "SiteIdQuery": {
+        "name": "siteId",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "IncludeInternal": {
+        "name": "includeInternal",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ],
+          "default": "true"
+        }
+      },
+      "VisitorSessionToken": {
+        "name": "x-visitor-session-token",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Opaque token returned by POST /visitor-auth/identify."
+      },
+      "OptionalVisitorSessionToken": {
+        "name": "x-visitor-session-token",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Send only with resumeSession: true to reconnect to the same active visitor session."
+      }
+    },
+    "requestBodies": {
+      "Login": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Login"
+            }
+          }
+        }
+      },
+      "RefreshToken": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/RefreshToken"
+            }
+          }
+        }
+      },
+      "Logout": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/RefreshToken"
+            }
+          }
+        }
+      },
+      "CompleteInvite": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CompleteInvite"
+            }
+          }
+        }
+      },
+      "AcceptInvite": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AcceptInvite"
+            }
+          }
+        }
+      },
+      "ChangePassword": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ChangePassword"
+            }
+          }
+        }
+      },
+      "ForgotPassword": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ForgotPassword"
+            }
+          }
+        }
+      },
+      "ResetPassword": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ResetPassword"
+            }
+          }
+        }
+      },
+      "RegisterSiteOwner": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/RegisterSiteOwner"
+            }
+          }
+        }
+      },
+      "UpdateUser": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpdateUser"
+            }
+          }
+        }
+      },
+      "CreateSite": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateSite"
+            }
+          }
+        }
+      },
+      "UpdateSite": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpdateSite"
+            }
+          }
+        }
+      },
+      "TransferOwnership": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TransferOwnership"
+            }
+          }
+        }
+      },
+      "CreateSiteMember": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateSiteMember"
+            }
+          }
+        }
+      },
+      "UpdateSiteMember": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpdateSiteMember"
+            }
+          }
+        }
+      },
+      "RemoveMember": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/RemoveMember"
+            }
+          }
+        }
+      },
+      "UpdateVisitor": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpdateVisitor"
+            }
+          }
+        }
+      },
+      "CreateVisitorMessage": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateVisitorMessage"
+            }
+          }
+        }
+      },
+      "UpdateConversation": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpdateConversation"
+            }
+          }
+        }
+      },
+      "TransferConversation": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TransferConversation"
+            }
+          }
+        }
+      },
+      "CreateMessage": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateMessage"
+            }
+          }
+        }
+      },
+      "UpdateMessage": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/UpdateMessage" }
+          }
+        }
+      },
+      "MarkVisitorMessagesRead": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/MarkVisitorMessagesRead" }
+          }
+        }
+      },
+      "CreateFile": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateFile"
+            }
+          }
+        }
+      },
+      "UpdateStatus": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpdateStatus"
+            }
+          }
+        }
+      },
+      "IdentifyVisitor": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/IdentifyVisitor"
+            }
+          }
+        }
+      },
+      "IdentifyVisitorResponse": {
+        "type": "object",
+        "required": [
+          "visitor",
+          "sessionToken",
+          "siteId",
+          "conversation",
+          "messages"
+        ],
+        "properties": {
+          "visitor": {
+            "type": "object",
+            "properties": {
+              "publicId": { "type": "string" },
+              "name": { "type": "string", "nullable": true },
+              "email": { "type": "string", "nullable": true },
+              "phone": { "type": "string", "nullable": true },
+              "siteId": { "type": "string" }
+            }
+          },
+          "sessionToken": { "type": "string" },
+          "siteId": { "type": "string" },
+          "conversation": {
+            "nullable": true,
+            "allOf": [{ "$ref": "#/components/schemas/VisitorConversation" }]
+          },
+          "messages": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/VisitorMessage" }
+          }
+        }
+      },
+      "VisitorConversation": {
+        "type": "object",
+        "required": ["id", "status", "updatedAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["open", "resolved", "closed"] },
+          "title": { "type": "string", "nullable": true },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "VisitorMessage": {
+        "type": "object",
+        "required": ["id", "senderType", "createdAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "text": { "type": "string", "nullable": true },
+          "senderType": { "type": "string", "enum": ["visitor", "operator", "system"] },
+          "fileId": { "type": "string", "format": "uuid", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "UpdateSiteConfig": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpdateSiteConfig"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "IdentifyVisitorResponse": {
+        "type": "object",
+        "required": ["visitor", "sessionToken", "siteId", "conversation", "messages"],
+        "properties": {
+          "visitor": {
+            "type": "object",
+            "properties": {
+              "publicId": { "type": "string" },
+              "name": { "type": "string", "nullable": true },
+              "email": { "type": "string", "nullable": true },
+              "phone": { "type": "string", "nullable": true },
+              "siteId": { "type": "string" }
+            }
+          },
+          "sessionToken": { "type": "string" },
+          "siteId": { "type": "string" },
+          "conversation": { "nullable": true, "allOf": [{ "$ref": "#/components/schemas/VisitorConversation" }] },
+          "messages": { "type": "array", "items": { "$ref": "#/components/schemas/VisitorMessage" } }
+        }
+      },
+      "VisitorConversation": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "status": { "type": "string" },
+          "title": { "type": "string", "nullable": true },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "VisitorMessage": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "text": { "type": "string", "nullable": true },
+          "senderType": { "type": "string", "enum": ["visitor", "operator", "system"] },
+          "fileId": { "type": "string", "format": "uuid", "nullable": true },
+          "editedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "readAt": { "type": "string", "format": "date-time", "nullable": true },
+          "deletedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Login": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "owner@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "example": "password"
+          }
+        }
+      },
+      "RefreshToken": {
+        "type": "object",
+        "required": [
+          "refreshToken"
+        ],
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        }
+      },
+      "CompleteInvite": {
+        "type": "object",
+        "required": [
+          "token",
+          "password",
+          "name"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "AcceptInvite": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "ChangePassword": {
+        "type": "object",
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "format": "password"
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8
+          }
+        }
+      },
+      "ForgotPassword": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "ResetPassword": {
+        "type": "object",
+        "required": [
+          "token",
+          "newPassword"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8
+          }
+        }
+      },
+      "RegisterSiteOwner": {
+        "type": "object",
+        "description": "Provide siteName and domain together to create a site during registration; omit both to create only the user.",
+        "required": [
+          "email",
+          "password",
+          "name"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "format": "password"
+          },
+          "name": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateUser": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "format": "password"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateSite": {
+        "type": "object",
+        "required": [
+          "name",
+          "domain"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "welcomeMessage": {
+            "type": "string"
+          },
+          "prechatEnabled": {
+            "type": "boolean"
+          },
+          "color": {
+            "type": "string"
+          },
+          "autoOpenDelay": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "UpdateSite": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          }
+        }
+      },
+      "TransferOwnership": {
+        "type": "object",
+        "required": [
+          "newOwnerId"
+        ],
+        "properties": {
+          "newOwnerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateSiteMember": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "operator"
+            ]
+          }
+        }
+      },
+      "UpdateSiteMember": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "operator"
+            ]
+          }
+        }
+      },
+      "RemoveMember": {
+        "type": "object",
+        "properties": {
+          "reassignToUserId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "UpdateVisitor": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "phone": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateVisitorMessage": {
+        "type": "object",
+        "required": [
+          "siteId"
+        ],
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replyToId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateConversation": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved",
+              "closed"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high",
+              "urgent"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "TransferConversation": {
+        "type": "object",
+        "required": [
+          "newOperatorId"
+        ],
+        "properties": {
+          "newOperatorId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateMessage": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replyToId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "senderType": {
+            "type": "string",
+            "enum": [
+              "visitor",
+              "operator",
+              "system",
+              "internal"
+            ]
+          }
+        }
+      },
+      "UpdateMessage": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "text": { "type": "string", "minLength": 1 }
+        }
+      },
+      "MarkVisitorMessagesRead": {
+        "type": "object",
+        "required": ["conversationId"],
+        "properties": {
+          "conversationId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "CreateFile": {
+        "type": "object",
+        "required": [
+          "siteId",
+          "url"
+        ],
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          }
+        }
+      },
+      "UpdateStatus": {
+        "type": "object",
+        "required": [
+          "siteId",
+          "status"
+        ],
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Site whose membership status is being updated."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "online",
+              "offline",
+              "away"
+            ]
+          }
+        }
+      },
+      "IdentifyVisitor": {
+        "type": "object",
+        "required": [
+          "siteKey"
+        ],
+        "properties": {
+          "siteKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "userAgent": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "visitorPublicId": {
+            "type": "string",
+            "description": "Persistent visitor identity returned by a prior identify call. Supplying this starts a new session for that visitor."
+          },
+          "resumeSession": {
+            "type": "boolean",
+            "description": "Set true only to reconnect to the same active session using x-visitor-session-token. Omit/false for a new visit."
+          }
+        }
+      },
+      "UpdateSiteConfig": {
+        "type": "object",
+        "properties": {
+          "welcomeMessage": {
+            "type": "string"
+          },
+          "prechatEnabled": {
+            "type": "boolean"
+          },
+          "requiredVisitorFields": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "email",
+                "phone"
+              ]
+            },
+            "description": "Fields required from first-time visitors before the backend creates their persistent visitor identity."
+          },
+          "color": {
+            "type": "string"
+          },
+          "autoOpenDelay": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "waitThresholdSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800,
+            "description": "Seconds a visible visitor message may wait for an operator reply before it appears in admin attention."
+          },
+          "widgetSettings": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "AttentionResponse": {
+        "type": "object",
+        "required": ["thresholdSeconds", "groups"],
+        "properties": {
+          "thresholdSeconds": { "type": "integer" },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["key", "operator", "status", "waitingConversationCount", "oldestWaitSeconds", "oldestWaitingSince", "conversations"],
+              "properties": {
+                "key": { "type": "string", "description": "Operator user ID, or unassigned." },
+                "operator": {
+                  "nullable": true,
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "name": { "type": "string", "nullable": true },
+                    "email": { "type": "string", "format": "email" }
+                  }
+                },
+                "status": { "type": "string", "nullable": true, "enum": ["online", "offline", "away"] },
+                "waitingConversationCount": { "type": "integer" },
+                "oldestWaitSeconds": { "type": "integer" },
+                "oldestWaitingSince": { "type": "string", "format": "date-time" },
+                "conversations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "string", "format": "uuid" },
+                      "status": { "type": "string" },
+                      "priority": { "type": "string" },
+                      "waitingSince": { "type": "string", "format": "date-time" },
+                      "waitSeconds": { "type": "integer" },
+                      "assigneeAway": { "type": "boolean" },
+                      "hasActiveParticipant": { "type": "boolean" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "InboxItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "priority",
+          "updatedAt",
+          "needsAnswer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "needsAnswer": {
+            "type": "boolean",
+            "description": "True when the conversation still needs an operator reply and the authenticated operator is its assignee or an active participant."
+          },
+          "visitor": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "nullable": true
+              },
+              "email": {
+                "type": "string",
+                "nullable": true
+              },
+              "publicId": {
+                "type": "string"
+              }
+            }
+          },
+          "assignedOperator": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "nullable": true
+              },
+              "email": {
+                "type": "string"
+              }
+            }
+          },
+          "lastMessage": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "text": {
+                "type": "string",
+                "nullable": true
+              },
+              "senderType": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "InboxResponse": {
+        "type": "object",
+        "required": [
+          "queue",
+          "assignedToMe",
+          "participating",
+          "otherOperators"
+        ],
+        "properties": {
+          "queue": {
+            "type": "array",
+            "description": "Unassigned conversations where the current operator is not already an active participant.",
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            }
+          },
+          "assignedToMe": {
+            "type": "array",
+            "description": "Conversations assigned to the authenticated operator.",
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            }
+          },
+          "participating": {
+            "type": "array",
+            "description": "Conversations where the authenticated operator is an active participant but is not the assignee.",
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            }
+          },
+          "otherOperators": {
+            "type": "array",
+            "description": "Conversations assigned to another operator where the authenticated operator is not an active participant.",
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ]
+}

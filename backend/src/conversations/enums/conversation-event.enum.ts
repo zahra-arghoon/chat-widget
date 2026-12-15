@@ -1,0 +1,16 @@
+export enum ConversationEventType {
+  CREATED = 'conversation_created',
+  ASSIGNED = 'assigned',
+  REASSIGNED = 'reassigned',
+  PARTICIPANT_JOIN_REQUESTED = 'participant_join_requested',
+  PARTICIPANT_JOIN_APPROVED = 'participant_join_approved',
+  PARTICIPANT_JOIN_REJECTED = 'participant_join_rejected',
+  PARTICIPANT_REMOVED = 'participant_removed',
+  STATUS_CHANGED = 'status_changed',
+  TAG_ADDED = 'tag_added',
+  TAG_REMOVED = 'tag_removed',
+  INTERNAL_NOTE_CREATED = 'internal_note_created',
+  MESSAGE_EDITED = 'message_edited',
+  MESSAGE_DELETED = 'message_deleted',
+  PRIORITY_CHANGED = 'priority_changed',
+}

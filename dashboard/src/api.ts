@@ -4,6 +4,7 @@ export type AuthUser = {
   id: string;
   email: string;
   name: string;
+  phone?: string | null;
 };
 
 export type AuthTokens = {
@@ -66,8 +67,21 @@ export type SiteConfig = {
   requiredVisitorFields: Array<'name' | 'email' | 'phone'>;
   color: string;
   autoOpenDelay: number;
-  adminAttentionWaitThresholdSeconds: number;
+  waitThresholdSeconds: number;
   widgetSettings: Record<string, unknown>;
+};
+
+export type SiteSummary = { id: string; name: string; domain: string; color: string; role: string };
+export type SiteDetails = { id: string; name: string; domain: string; ownerId: string; siteKey: string; apiKey: string; config: SiteConfig };
+export type ConversationDetails = {
+  id: string;
+  status: string;
+  priority: string;
+  createdAt: string;
+  updatedAt: string;
+  assignedOperatorId: string | null;
+  visitor: Visitor | null;
+  participants?: Array<{ id: string; userId: string; role: string; endedAt: string | null }>;
 };
 
 export type InboxItem = {
@@ -151,7 +165,7 @@ export type ConversationHistoryItem =
       };
     };
 
-function getToken() {
+export function getToken() {
   return localStorage.getItem('goftino_token');
 }
 
@@ -162,6 +176,7 @@ function getRefreshToken() {
 export function setToken(token: string | null) {
   if (token) localStorage.setItem('goftino_token', token);
   else localStorage.removeItem('goftino_token');
+  window.dispatchEvent(new Event('goftino-token'));
 }
 
 export function setRefreshToken(token: string | null) {
@@ -170,6 +185,7 @@ export function setRefreshToken(token: string | null) {
 }
 
 async function refreshAccessToken(): Promise<void> {
+  const accessToken = getToken();
   const refreshToken = getRefreshToken();
   if (!refreshToken) throw new Error('Session has expired');
 
@@ -178,15 +194,19 @@ async function refreshAccessToken(): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken }),
   });
+  if (getToken() !== accessToken) return;
   if (!res.ok) {
     setToken(null);
     setRefreshToken(null);
     throw new Error('Session has expired');
   }
   const tokens = (await res.json()) as AuthTokens;
-  setToken(tokens.access_token);
+  if (getToken() !== accessToken) return;
   setRefreshToken(tokens.refresh_token);
+  setToken(tokens.access_token);
 }
+
+let refreshInFlight: Promise<void> | undefined;
 
 async function request<T>(
   path: string,
@@ -204,14 +224,20 @@ async function request<T>(
     retryAfterRefresh &&
     path !== '/auth/refresh' &&
     path !== '/auth/logout' &&
+    path !== '/auth/login' && token &&
     getRefreshToken()
   ) {
-    await refreshAccessToken();
+    if (getToken() === token) {
+      refreshInFlight ??= refreshAccessToken().finally(() => { refreshInFlight = undefined; });
+      await refreshInFlight;
+    }
+    if (!getToken()) throw new Error('Session has expired');
     return request<T>(path, options, false);
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.message || `Request failed (${res.status})`);
+    const message = Array.isArray(body.message) ? body.message.join(' · ') : body.message;
+    throw new Error(message || `Request failed (${res.status})`);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
@@ -252,15 +278,15 @@ export const api = {
       }
     >('/auth/me'),
   sites: () =>
-    request<Array<{ id: string; name: string; domain: string; siteKey: string }>>(
+    request<SiteSummary[]>(
       '/sites',
     ),
   site: (id: string) =>
-    request<{ id: string; name: string; domain: string; siteKey: string; apiKey?: string }>(
+    request<SiteDetails>(
       `/sites/${id}`,
     ),
   createSite: (payload: { name: string; domain: string; color?: string }) =>
-    request('/sites', { method: 'POST', body: JSON.stringify(payload) }),
+    request<SiteDetails>('/sites', { method: 'POST', body: JSON.stringify(payload) }),
   updateSite: (id: string, payload: { name?: string; domain?: string }) =>
     request(`/sites/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   deleteSite: (id: string) =>
@@ -304,18 +330,22 @@ export const api = {
     }),
   updateConversation: (id: string, payload: { status?: 'resolved' | 'closed' }) =>
     request(`/conversations/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-  conversation: (id: string) => request(`/conversations/${id}`),
+  conversation: (id: string) => request<ConversationDetails>(`/conversations/${id}`),
   requestConversationJoin: (id: string, type: 'join' | 'takeover') =>
     request(`/conversations/${id}/join-requests`, {
       method: 'POST',
       body: JSON.stringify({ type }),
     }),
+  approveJoinRequest: (id: string, requestId: string) =>
+    request(`/conversations/${id}/join-requests/${requestId}/approve`, { method: 'POST' }),
+  rejectJoinRequest: (id: string, requestId: string) =>
+    request(`/conversations/${id}/join-requests/${requestId}/reject`, { method: 'POST' }),
   messages: (conversationId: string) =>
     request<ConversationMessage[]>(`/conversations/${conversationId}/messages`),
   history: (conversationId: string) =>
     request<{ items: ConversationHistoryItem[] }>(`/conversations/${conversationId}/history`),
   sendMessage: (conversationId: string, text: string, internal = false) =>
-    request(`/conversations/${conversationId}/messages`, {
+    request<ConversationMessage>(`/conversations/${conversationId}/messages`, {
       method: 'POST',
       body: JSON.stringify({
         text,
@@ -423,6 +453,8 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ siteId, status }),
     }),
+  operatorStatuses: (siteId: string) =>
+    request<Array<{ siteMemberId: string; status: OperatorAvailabilityStatus }>>(`/operator-status?siteId=${encodeURIComponent(siteId)}`),
   operatorStatus: (siteId: string) =>
     request<{ status: OperatorAvailabilityStatus }>(`/operator-status/me?siteId=${siteId}`),
 };

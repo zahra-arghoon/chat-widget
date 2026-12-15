@@ -1,3 +1,7 @@
+// Timestamp columns are "timestamp without time zone" and default to now() in UTC.
+// Pin the process to UTC so values are read and written consistently on any host.
+process.env.TZ = 'UTC';
+
 import { config } from 'dotenv';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';

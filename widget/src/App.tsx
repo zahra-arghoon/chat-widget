@@ -1,412 +1,500 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { io, type Socket } from 'socket.io-client';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { io } from 'socket.io-client';
 import {
+  deleteVisitorMessage,
   getConfig,
   getStoredPublicId,
-  deleteVisitorMessage,
   identifyVisitor,
   loadPublicSite,
   markVisitorMessagesRead,
   sendVisitorMessage,
   updateVisitorMessage,
+  type PublicSite,
+  type VisitorField,
   type VisitorMessage,
 } from './api';
+import { Composer } from './components/Composer';
+import { MessageRow } from './components/MessageRow';
+import { Prechat } from './components/Prechat';
+import { formatDay, onColor, safeColor, sameDay, shade, toFaDigits, withAlpha } from './format';
+import { AlertIcon, ArrowDownIcon, ChatIcon, ChevronDownIcon, CloseIcon } from './icons';
+import { playChime } from './sound';
+import { styles } from './styles';
+import { fromServer, type ChatMessage } from './types';
 
-const styles = `
-:host, .goftino-root {
-  all: initial;
-  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-}
-.goftino-root {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 2147483646;
-  color: #102018;
-}
-.launcher {
-  width: 56px;
-  height: 56px;
-  border-radius: 999px;
-  border: none;
-  cursor: pointer;
-  background: var(--goftino-color, #0d9488);
-  color: white;
-  font-size: 22px;
-  box-shadow: 0 10px 30px rgba(0,0,0,.2);
-}
-.panel {
-  width: min(360px, calc(100vw - 32px));
-  height: 480px;
-  margin-bottom: 12px;
-  border-radius: 18px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  background: #fff;
-  box-shadow: 0 18px 50px rgba(0,0,0,.22);
-  border: 1px solid rgba(0,0,0,.08);
-}
-.header {
-  padding: 14px 16px;
-  background: var(--goftino-color, #0d9488);
-  color: #fff;
-}
-.header strong {
-  display: block;
-  font-size: 16px;
-}
-.header span {
-  opacity: .9;
-  font-size: 12px;
-}
-.messages {
-  flex: 1;
-  overflow: auto;
-  padding: 12px;
-  background: #f4f7f6;
-}
-.bubble {
-  max-width: 80%;
-  margin-bottom: 8px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: #fff;
-  font-size: 14px;
-  line-height: 1.35;
-  box-shadow: 0 1px 2px rgba(0,0,0,.05);
-}
-.bubble.me {
-  margin-left: auto;
-  background: #d9f5f1;
-}
-.composer {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
-  padding: 10px;
-  border-top: 1px solid rgba(0,0,0,.06);
-}
-.composer input, .composer button, .prechat input {
-  font: inherit;
-}
-.composer input, .prechat input {
-  border: 1px solid rgba(0,0,0,.12);
-  border-radius: 10px;
-  padding: 10px;
-}
-.composer button, .prechat button {
-  border: none;
-  border-radius: 10px;
-  padding: 10px 14px;
-  background: var(--goftino-color, #0d9488);
-  color: #fff;
-  cursor: pointer;
-}
-.prechat {
-  padding: 16px;
-  display: grid;
-  gap: 8px;
-}
-.error {
-  color: #b91c1c;
-  font-size: 12px;
-  padding: 0 12px 8px;
-}
-`;
+type Session = { siteId: string; sessionToken: string };
+type ConnState = 'idle' | 'online' | 'reconnecting';
 
-type LocalMessage = {
-  id: string;
-  text: string;
-  mine: boolean;
-  senderType: VisitorMessage['senderType'];
-  editedAt: string | null;
-  deletedAt: string | null;
+const DEFAULT_WELCOME = 'سلام! 👋 خوشحال می‌شویم کمکتان کنیم. سوالتان را بپرسید.';
+const DEFAULT_SUBTITLE = 'معمولاً در چند دقیقه پاسخ می‌دهیم';
+const GROUP_GAP_MS = 5 * 60 * 1000;
+
+const session = {
+  get: (k: string) => {
+    try {
+      return sessionStorage.getItem(`goftino:${k}`);
+    } catch {
+      return null;
+    }
+  },
+  set: (k: string) => {
+    try {
+      sessionStorage.setItem(`goftino:${k}`, '1');
+    } catch {
+      /* ignore */
+    }
+  },
 };
 
-type VisitorField = 'name' | 'email' | 'phone';
-
 export default function WidgetApp() {
-  const [open, setOpen] = useState(false);
-  const [siteName, setSiteName] = useState('Support');
-  const [welcome, setWelcome] = useState('Hi! How can we help?');
-  const [color, setColor] = useState('#0d9488');
-  const [requiredFields, setRequiredFields] = useState<
-    Array<'name' | 'email' | 'phone'>
-  >([]);
-  const [ready, setReady] = useState(false);
-  const [siteId, setSiteId] = useState('');
-  const [sessionToken, setSessionToken] = useState('');
-  const [conversationId, setConversationId] = useState('');
-  const [profile, setProfile] = useState<Partial<Record<VisitorField, string>>>(
-    {},
-  );
-  const [draft, setDraft] = useState('');
-  const [messages, setMessages] = useState<LocalMessage[]>([]);
-  const [error, setError] = useState('');
-  const [identified, setIdentified] = useState(false);
-  const [identifying, setIdentifying] = useState(false);
-  const socketRef = useRef<Socket | null>(null);
-  const messagesRef = useRef<HTMLDivElement | null>(null);
-
   const config = useMemo(() => getConfig(), []);
+  const [site, setSite] = useState<PublicSite | null>(null);
+  const [open, setOpen] = useState(false);
+  const [teaser, setTeaser] = useState(false);
+  const [auth, setAuth] = useState<Session | null>(null);
+  const [conversationId, setConversationId] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [identifying, setIdentifying] = useState(false);
+  const [error, setError] = useState('');
+  const [conn, setConn] = useState<ConnState>('idle');
+  const [atBottom, setAtBottom] = useState(true);
+  const [hasNewBelow, setHasNewBelow] = useState(false);
 
-  useEffect(() => {
-    if (!config.siteKey) {
-      setError('Missing siteKey. Set window.GoftinoConfig.siteKey');
-      return;
-    }
-    loadPublicSite()
-      .then((site) => {
-        setSiteName(site.name);
-        setSiteId(site.id);
-        setWelcome(site.config?.welcomeMessage || 'Hi! How can we help?');
-        setColor(site.config?.color || '#0d9488');
-        setRequiredFields(site.config?.requiredVisitorFields || []);
-        setReady(true);
-      })
-      .catch((e) => setError(e.message || 'Failed to load site'));
-  }, [config.siteKey]);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const authRef = useRef(auth);
+  authRef.current = auth;
+  const listRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
 
-  async function ensureIdentity(meta?: {
-    name?: string;
-    email?: string;
-    phone?: string;
-  }) {
+  const cfg = site?.config;
+  const ws = cfg?.widgetSettings || {};
+  const color = safeColor(cfg?.color);
+  const title = ws.title?.trim() || site?.name || 'پشتیبانی';
+  const initial = title.trim().charAt(0) || 'گ';
+  const welcome = cfg?.welcomeMessage?.trim() || DEFAULT_WELCOME;
+  const requiredFields = cfg?.requiredVisitorFields || [];
+  const needsPrechat = requiredFields.length > 0 && !auth && !getStoredPublicId();
+  const teaserText = ws.teaser === undefined ? welcome : ws.teaser.trim();
+  const position = ws.position === 'left' ? 'left' : 'right';
+
+  /* ---------- bootstrap ---------- */
+
+  const identify = useCallback(async (meta?: Partial<Record<VisitorField, string>>) => {
     setIdentifying(true);
     try {
       const data = await identifyVisitor(meta);
-      setSessionToken(data.sessionToken);
-      setSiteId(data.siteId);
+      const next = { siteId: data.siteId, sessionToken: data.sessionToken };
+      setAuth(next);
       setConversationId(data.conversation?.id || '');
-      if (data.messages.length) {
-        setMessages(data.messages.map(toLocalMessage));
-      }
-      setIdentified(true);
-      return data;
+      const server = data.messages.filter((m) => m.senderType !== 'internal').map(fromServer);
+      // keep messages that are still being sent (the first message triggers identify mid-send)
+      setMessages((cur) => [...server, ...cur.filter((m) => m.status !== 'sent' && !server.some((x) => x.id === m.id))]);
+      return next;
     } finally {
       setIdentifying(false);
     }
-  }
-
-  function toLocalMessage(message: VisitorMessage): LocalMessage {
-    return {
-      id: message.id,
-      text: message.text || (message.fileId ? 'Attachment' : ''),
-      mine: message.senderType === 'visitor',
-      senderType: message.senderType,
-      editedAt: message.editedAt,
-      deletedAt: message.deletedAt,
-    };
-  }
+  }, []);
 
   useEffect(() => {
-    if (!open || !sessionToken || !conversationId) return;
+    if (!config.siteKey) {
+      setError('کلید سایت (siteKey) تنظیم نشده است.');
+      return;
+    }
+    loadPublicSite()
+      .then((s) => {
+        setSite(s);
+        if (getStoredPublicId()) void identify().catch((e: Error) => setError(e.message));
+      })
+      .catch((e: Error) => setError(e.message));
+  }, [config.siteKey, identify]);
 
+  /* ---------- teaser & auto-open ---------- */
+
+  useEffect(() => {
+    if (!site || open || !teaserText || session.get('teaser-dismissed')) return;
+    const t = window.setTimeout(() => setTeaser(true), 3500);
+    return () => window.clearTimeout(t);
+  }, [site, open, teaserText]);
+
+  useEffect(() => {
+    const delay = cfg?.autoOpenDelay || 0;
+    if (!site || delay <= 0 || session.get('auto-opened')) return;
+    const t = window.setTimeout(() => {
+      session.set('auto-opened');
+      setOpen(true);
+    }, delay * 1000);
+    return () => window.clearTimeout(t);
+  }, [site, cfg?.autoOpenDelay]);
+
+  useEffect(() => {
+    if (open) setTeaser(false);
+  }, [open]);
+
+  /* ---------- public API & keyboard ---------- */
+
+  useEffect(() => {
+    window.Goftino = {
+      open: () => setOpen(true),
+      close: () => setOpen(false),
+      toggle: () => setOpen((v) => !v),
+    };
+    return () => {
+      delete window.Goftino;
+    };
+  }, []);
+
+  /* ---------- realtime ---------- */
+
+  const markRead = useCallback(() => {
+    const a = authRef.current;
+    if (!a || !conversationId || !openRef.current || document.hidden) return;
+    markVisitorMessagesRead({ conversationId, sessionToken: a.sessionToken })
+      .then((updated) => {
+        if (!updated?.length) return;
+        const byId = new Map(updated.map((m) => [m.id, m]));
+        setMessages((cur) => cur.map((m) => (byId.has(m.id) ? { ...m, ...byId.get(m.id)!, status: 'sent' } : m)));
+      })
+      .catch(() => undefined);
+  }, [conversationId]);
+
+  useEffect(() => {
+    if (!auth || !conversationId) return;
     const socket = io(`${config.apiUrl}/realtime`, {
-      auth: { visitorSessionToken: sessionToken },
-      autoConnect: false,
+      auth: { visitorSessionToken: auth.sessionToken },
+      transports: ['websocket', 'polling'],
     });
-    socketRef.current = socket;
+    let wasOnline = false;
     socket.on('connected', () => {
-      socket.emit('join_conversation', { conversationId }, (result: { ok: boolean }) => {
-        if (!result.ok) setError('Unable to join the conversation');
-        else void markVisitorMessagesRead({ conversationId, sessionToken }).catch(() => undefined);
+      socket.emit('join_conversation', { conversationId }, (res: { ok: boolean }) => {
+        if (!res?.ok) setError('اتصال به گفتگو برقرار نشد.');
+        else {
+          wasOnline = true;
+          setConn('online');
+          markRead();
+        }
       });
     });
-    socket.on('message', (message: VisitorMessage) => {
-      if (message.senderType === 'visitor') return;
-      setMessages((current) =>
-        current.some((item) => item.id === message.id)
-          ? current
-          : [...current, toLocalMessage(message)],
-      );
-      void markVisitorMessagesRead({ conversationId, sessionToken }).catch(() => undefined);
+    socket.on('disconnect', () => {
+      if (wasOnline) setConn('reconnecting');
     });
-    socket.on('message_updated', (message: VisitorMessage) => {
-      setMessages((current) => current.map((item) =>
-        item.id === message.id ? toLocalMessage(message) : item,
-      ));
+    socket.on('message', (m: VisitorMessage) => {
+      if (m.senderType === 'visitor' || m.senderType === 'internal') return;
+      setMessages((cur) => (cur.some((x) => x.id === m.id) ? cur : [...cur, fromServer(m)]));
+      if (!openRef.current || document.hidden) playChime();
+      markRead();
     });
-    socket.connect();
-
+    socket.on('message_updated', (m: VisitorMessage) => {
+      if (m.senderType === 'internal') return;
+      setMessages((cur) => cur.map((x) => (x.id === m.id ? { ...x, ...m, status: 'sent' } : x)));
+    });
     return () => {
       socket.disconnect();
-      if (socketRef.current === socket) socketRef.current = null;
+      setConn('idle');
     };
-  }, [config.apiUrl, conversationId, open, sessionToken]);
+  }, [auth, conversationId, config.apiUrl, markRead]);
 
   useEffect(() => {
-    messagesRef.current?.scrollTo({
-      top: messagesRef.current.scrollHeight,
-      behavior: 'smooth',
-    });
-  }, [messages]);
+    if (open) markRead();
+    const onVis = () => !document.hidden && markRead();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [open, markRead]);
+
+  /* ---------- scrolling ---------- */
+
+  const scrollToBottom = useCallback((smooth = true) => {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    setHasNewBelow(false);
+  }, []);
 
   useEffect(() => {
-    if (!open || !ready || identified) return;
-    setMessages((current) =>
-      current.length
-        ? current
-        : [{ id: 'welcome', text: welcome, mine: false, senderType: 'system', editedAt: null, deletedAt: null }],
-    );
-    if (getStoredPublicId()) {
-      void ensureIdentity().catch((e) =>
-        setError(e instanceof Error ? e.message : 'Identify failed'),
-      );
-    }
-  }, [open, ready, identified, welcome]);
+    if (open) requestAnimationFrame(() => scrollToBottom(false));
+  }, [open, scrollToBottom]);
 
-  async function startWithPrechat() {
-    try {
-      await ensureIdentity(profile);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Identify failed');
-    }
-  }
+  const lastId = messages[messages.length - 1]?.id;
+  useEffect(() => {
+    if (!open || !lastId) return;
+    const last = messages[messages.length - 1];
+    if (atBottom || last.senderType === 'visitor') requestAnimationFrame(() => scrollToBottom());
+    else setHasNewBelow(true);
+    // only react to new messages, not to scroll position changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastId, open]);
 
-  async function send() {
-    if (!draft.trim()) return;
+  /* ---------- actions ---------- */
+
+  async function deliver(localId: string, text: string) {
     try {
-      let currentSiteId = siteId;
-      let currentSessionToken = sessionToken;
-      if (!identified) {
-        const data = await ensureIdentity(profile);
-        currentSiteId = data.siteId;
-        currentSessionToken = data.sessionToken;
-      }
-      const text = draft.trim();
-      const localId = `local-${Date.now()}`;
-      setDraft('');
-      setMessages((prev) => [
-        ...prev,
-        { id: localId, text, mine: true, senderType: 'visitor', editedAt: null, deletedAt: null },
-      ]);
-      const result = await sendVisitorMessage({
-        siteId: currentSiteId,
-        sessionToken: currentSessionToken,
-        text,
-      });
+      const a = authRef.current ?? (await identify());
+      const result = await sendVisitorMessage({ siteId: a.siteId, sessionToken: a.sessionToken, text });
       setConversationId(result.conversation.id);
-      setMessages((current) => {
-        const localIndex = current.findIndex((message) => message.id === localId);
-        return localIndex >= 0
-          ? current.map((message, index) => index === localIndex ? toLocalMessage(result.message) : message)
-          : [...current, toLocalMessage(result.message)];
+      setMessages((cur) => {
+        const withoutDupe = cur.filter((m) => m.id !== result.message.id);
+        const sent = fromServer(result.message);
+        return withoutDupe.some((m) => m.id === localId)
+          ? withoutDupe.map((m) => (m.id === localId ? sent : m))
+          : [...withoutDupe, sent];
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Send failed');
+      setMessages((cur) => cur.map((m) => (m.id === localId ? { ...m, status: 'failed' } : m)));
+      setError(e instanceof Error ? e.message : 'پیام ارسال نشد.');
     }
   }
 
-  async function editMessage(message: LocalMessage) {
-    if (!sessionToken) return;
-    const text = window.prompt('Edit message', message.text);
-    if (!text?.trim()) return;
+  function send(text: string) {
+    setError('');
+    const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setMessages((cur) => [
+      ...cur,
+      {
+        id: localId,
+        text,
+        senderType: 'visitor',
+        fileId: null,
+        editedAt: null,
+        readAt: null,
+        deletedAt: null,
+        createdAt: new Date().toISOString(),
+        status: 'sending',
+      },
+    ]);
+    void deliver(localId, text);
+  }
+
+  function retry(message: ChatMessage) {
+    setMessages((cur) => cur.map((m) => (m.id === message.id ? { ...m, status: 'sending' } : m)));
+    void deliver(message.id, message.text || '');
+  }
+
+  async function edit(message: ChatMessage, text: string) {
+    if (!auth) return;
     try {
-      const updated = await updateVisitorMessage({ id: message.id, sessionToken, text: text.trim() });
-      setMessages((current) => current.map((item) => item.id === updated.id ? toLocalMessage(updated) : item));
+      const updated = await updateVisitorMessage({ id: message.id, sessionToken: auth.sessionToken, text });
+      setMessages((cur) => cur.map((m) => (m.id === updated.id ? fromServer(updated) : m)));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not edit message');
+      setError(e instanceof Error ? e.message : 'ویرایش پیام ممکن نشد.');
+      throw e;
     }
   }
 
-  async function deleteMessage(message: LocalMessage) {
-    if (!sessionToken || !window.confirm('Delete this message?')) return;
+  async function remove(message: ChatMessage) {
+    if (!auth) return;
     try {
-      const updated = await deleteVisitorMessage({ id: message.id, sessionToken });
-      setMessages((current) => current.map((item) => item.id === updated.id ? toLocalMessage(updated) : item));
+      const updated = await deleteVisitorMessage({ id: message.id, sessionToken: auth.sessionToken });
+      setMessages((cur) => cur.map((m) => (m.id === updated.id ? fromServer(updated) : m)));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not delete message');
+      setError(e instanceof Error ? e.message : 'حذف پیام ممکن نشد.');
+      throw e;
     }
   }
+
+  async function startPrechat(values: Partial<Record<VisitorField, string>>) {
+    setError('');
+    try {
+      await identify(values);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'شروع گفتگو ممکن نشد.');
+    }
+  }
+
+  function close() {
+    setOpen(false);
+    requestAnimationFrame(() => launcherRef.current?.focus());
+  }
+
+  /* ---------- derived ---------- */
+
+  const visible = messages.filter((m) => m.senderType !== 'internal');
+  const unread = visible.filter((m) => m.senderType === 'operator' && !m.readAt && !m.deletedAt).length;
+  const showQuickReplies = !needsPrechat && !visible.some((m) => m.senderType === 'visitor') && (ws.quickReplies?.length ?? 0) > 0;
+
+  const timeline: ChatMessage[] = [
+    {
+      id: 'welcome',
+      text: welcome,
+      senderType: 'system',
+      fileId: null,
+      editedAt: null,
+      readAt: null,
+      deletedAt: null,
+      createdAt: visible[0]?.createdAt || new Date().toISOString(),
+      status: 'sent',
+    },
+    ...visible,
+  ];
+
+  const brandDark = shade(color, -0.28);
+  const rootStyle = {
+    '--brand': color,
+    '--brand-dark': brandDark,
+    '--on-brand': onColor(color),
+    '--brand-soft': withAlpha(color, 0.12),
+  } as CSSProperties;
+
+  if (!site && !error) return null;
 
   return (
-    <div className="goftino-root" style={{ ['--goftino-color' as string]: color }}>
+    <div
+      className={`root ${position} ${open ? 'is-open' : ''}`}
+      style={rootStyle}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) close();
+      }}
+    >
       <style>{styles}</style>
+
       {open && (
-        <div className="panel">
-          <div className="header">
-            <strong>{siteName}</strong>
-            <span>We typically reply in a few minutes</span>
-          </div>
-          {error && <div className="error">{error}</div>}
-          {requiredFields.length > 0 && !identified && !getStoredPublicId() ? (
-            <div className="prechat">
-              {requiredFields.map((field) => (
-                <input
-                  key={field}
-                  type={field === 'email' ? 'email' : 'text'}
-                  placeholder={
-                    field === 'phone'
-                      ? 'Phone number'
-                      : field === 'email'
-                        ? 'Email'
-                        : 'Your name'
-                  }
-                  value={profile[field] || ''}
-                  onChange={(e) =>
-                    setProfile((current) => ({
-                      ...current,
-                      [field]: e.target.value,
-                    }))
-                  }
-                  required
-                />
-              ))}
-              <button
-                type="button"
-                onClick={startWithPrechat}
-                disabled={!ready || identifying}
-              >
-                Start chat
+        <section className="panel" role="dialog" aria-label={`گفتگو با ${title}`}>
+          <header className="header">
+            <div className="header-row">
+              <div className="brand-avatar" aria-hidden="true">
+                {initial}
+              </div>
+              <div className="header-text">
+                <div className="title">{title}</div>
+                <div className="subtitle">{ws.subtitle?.trim() || DEFAULT_SUBTITLE}</div>
+              </div>
+              <button type="button" className="icon-btn" aria-label="بستن گفتگو" onClick={close}>
+                <ChevronDownIcon size={22} />
               </button>
+            </div>
+          </header>
+
+          {conn === 'reconnecting' && (
+            <div className="conn" role="status">
+              <span className="spin" aria-hidden="true" /> در حال اتصال دوباره…
+            </div>
+          )}
+          {error && (
+            <div className="banner" role="alert">
+              <AlertIcon size={16} />
+              <span>{error}</span>
+              <button type="button" aria-label="بستن پیام خطا" onClick={() => setError('')}>
+                <CloseIcon size={16} />
+              </button>
+            </div>
+          )}
+
+          {!site ? (
+            <div className="loading">
+              <span className="spin" aria-label="در حال بارگذاری" />
             </div>
           ) : (
             <>
-              <div ref={messagesRef} className="messages">
-                {messages.map((m, index) => {
-                  const answered = messages.slice(index + 1).some(
-                    (later) => later.senderType === 'operator',
-                  );
-                  const canChange = m.mine && !m.deletedAt && !answered && !m.id.startsWith('local-');
-                  return (
-                    <div key={m.id} className={`bubble ${m.mine ? 'me' : ''}`}>
-                      {m.deletedAt ? 'This message was deleted' : m.text}
-                      {m.editedAt && !m.deletedAt && <small> · edited</small>}
-                      {canChange && (
-                        <div style={{ marginTop: '6px', display: 'flex', gap: '6px' }}>
-                          <button type="button" onClick={() => void editMessage(m)}>Edit</button>
-                          <button type="button" onClick={() => void deleteMessage(m)}>Delete</button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="composer">
-                <input
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  placeholder="Type a message..."
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') send();
+              <div className="scroller">
+                <div
+                  ref={listRef}
+                  className="messages"
+                  role="log"
+                  aria-live="polite"
+                  aria-label="پیام‌ها"
+                  onScroll={(e) => {
+                    const el = e.currentTarget;
+                    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+                    setAtBottom(near);
+                    if (near) setHasNewBelow(false);
                   }}
-                />
-                <button
-                  type="button"
-                  onClick={send}
-                  disabled={!ready || identifying}
                 >
-                  Send
-                </button>
+                  {timeline.map((m, i) => {
+                    const prev = timeline[i - 1];
+                    const next = timeline[i + 1];
+                    const mine = m.senderType === 'visitor';
+                    const side = (x?: ChatMessage) => (x ? (x.senderType === 'visitor' ? 'me' : 'them') : null);
+                    const newDay = !prev || !sameDay(prev.createdAt, m.createdAt);
+                    const breaksWith = (a?: ChatMessage, b?: ChatMessage) =>
+                      !a || !b || side(a) !== side(b) || !sameDay(a.createdAt, b.createdAt) ||
+                      Math.abs(+new Date(b.createdAt) - +new Date(a.createdAt)) > GROUP_GAP_MS;
+                    const answered = mine && timeline.slice(i + 1).some((x) => x.senderType === 'operator');
+                    const canChange = mine && m.status === 'sent' && !m.deletedAt && !answered && Boolean(auth);
+                    return (
+                      <Fragment key={m.id}>
+                        {newDay && (
+                          <div className="day">
+                            <span>{formatDay(m.createdAt)}</span>
+                          </div>
+                        )}
+                        <MessageRow
+                          message={m}
+                          mine={mine}
+                          first={breaksWith(prev, m)}
+                          last={breaksWith(m, next)}
+                          initial={initial}
+                          canChange={canChange}
+                          onRetry={() => retry(m)}
+                          onEdit={(text) => edit(m, text)}
+                          onDelete={() => remove(m)}
+                        />
+                      </Fragment>
+                    );
+                  })}
+
+                  {needsPrechat && <Prechat fields={requiredFields} busy={identifying} onSubmit={startPrechat} />}
+
+                  {showQuickReplies && (
+                    <div className="quick">
+                      {ws.quickReplies!.map((q, i) => (
+                        <button key={q} type="button" className="chip" style={{ animationDelay: `${i * 60}ms` }} onClick={() => send(q)}>
+                          {q}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {hasNewBelow && (
+                  <button type="button" className="new-pill" onClick={() => scrollToBottom()}>
+                    پیام جدید <ArrowDownIcon size={14} />
+                  </button>
+                )}
               </div>
+
+              {!needsPrechat && <Composer autoFocus={open} disabled={identifying} onSend={send} />}
             </>
           )}
+        </section>
+      )}
+
+      {teaser && !open && (
+        <div
+          className="teaser"
+          role="button"
+          tabIndex={0}
+          onClick={() => setOpen(true)}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setOpen(true)}
+        >
+          {teaserText}
+          <button
+            type="button"
+            className="teaser-close"
+            aria-label="بستن"
+            onClick={(e) => {
+              e.stopPropagation();
+              setTeaser(false);
+              session.set('teaser-dismissed');
+            }}
+          >
+            <CloseIcon size={14} />
+          </button>
         </div>
       )}
-      <button className="launcher" type="button" onClick={() => setOpen((current) => !current)}>
-        {open ? '×' : '💬'}
+
+      <button
+        ref={launcherRef}
+        type="button"
+        className={`launcher ${open ? 'is-open' : ''}`}
+        aria-label={open ? 'بستن گفتگو' : unread ? `باز کردن گفتگو، ${toFaDigits(unread)} پیام خوانده‌نشده` : 'گفتگو با پشتیبانی'}
+        aria-expanded={open}
+        onClick={() => (open ? close() : setOpen(true))}
+      >
+        <span className="ic ic-chat">
+          <ChatIcon size={28} />
+        </span>
+        <span className="ic ic-close">
+          <CloseIcon size={26} />
+        </span>
+        {!open && unread > 0 && <span className="badge">{toFaDigits(unread)}</span>}
       </button>
     </div>
   );
